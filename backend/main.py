@@ -9,7 +9,7 @@ import io
 from dotenv import load_dotenv
 
 from openai.types import *
-from prototype.backend.dl_gtasks import dl_gtasks
+from dl_gtasks import dl_gtasks
 from task_types import *
 
 
