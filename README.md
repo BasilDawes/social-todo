@@ -25,12 +25,11 @@ pnpm dev
 - PDM
 
 **Setup:**
-1.
-    ```bash
-    cd backend
-    cp .sample.env .env
-    pdm install
-    ```
+1. ```bash
+   cd backend
+   cp .sample.env .env
+   pdm install
+   ```
 2. Paste your OpenAI API key into `.env`
 3. Create a [Google Cloud Project](https://console.cloud.google.com/auth/clients/)
    1. Create desktop OAuth client
