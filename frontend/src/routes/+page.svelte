@@ -3,7 +3,6 @@
 		id: string;
 		title: string;
 		notes: string;
-		status: 'needsAction' | 'completed' | (string & {});
 		due: string | null;
 		list: string;
 		parent: string | null;
@@ -78,7 +77,6 @@
 	let dragging = $state(false);
 	let fileInput = $state<HTMLInputElement>();
 
-	const openCount = $derived(tasks.filter((t) => t.status !== 'completed').length);
 	const listCount = $derived(new Set(tasks.map((t) => t.list)).size);
 
 	/** Google Takeout → Tasks.json: { items: [ { kind: "tasks#taskList", title, items: [task…] } ] } */
@@ -92,12 +90,11 @@
 
 		return lists.flatMap((list) =>
 			(Array.isArray(list?.items) ? list.items : [])
-				.filter((t) => typeof t?.title === 'string' && t.title.trim() && !t.deleted)
+				.filter((t) => typeof t?.title === 'string' && t.title.trim() && !t.deleted &&  t.status == 'needsAction')
 				.map((t) => ({
 					id: t.id ?? crypto.randomUUID(),
 					title: t.title!.trim(),
 					notes: t.notes ?? '',
-					status: t.status ?? 'needsAction',
 					due: t.due ?? null,
 					list: list.title ?? 'Tasks',
 					parent: t.parent ?? null,
@@ -284,7 +281,7 @@
 							<div class="min-w-0">
 								<p class="truncate text-sm font-medium">{fileName}</p>
 								<p class="text-xs text-stone-600">
-									{openCount} open of {tasks.length} tasks · {listCount} {listCount === 1 ? 'list' : 'lists'}
+									{tasks.length} tasks · {listCount} {listCount === 1 ? 'list' : 'lists'}
 								</p>
 							</div>
 							<button type="button" onclick={clearFile} class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs text-stone-600 hover:bg-white hover:text-stone-900">
@@ -485,7 +482,7 @@
 				</button>
 				<p class="text-center text-xs text-stone-500 sm:text-left" aria-live="polite">
 					{#if canLaunch}
-						{openCount} tasks ready to scroll.
+						{tasks.length} tasks ready to scroll.
 					{:else}
 						Still need {missing.join(', ')}.
 					{/if}
