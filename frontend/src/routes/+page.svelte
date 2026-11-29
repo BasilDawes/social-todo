@@ -24,8 +24,6 @@
     import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 
-	import type { tasks_v1 } from 'googleapis';
-
 	interface Skin {
 		id: SkinId;
 		name: string;
@@ -40,13 +38,20 @@
 	type KeyStatus = 'idle' | 'checking' | 'valid' | 'invalid';
 
 	/** Shape of a Google Takeout Tasks.json (only the fields we read). */
-	type TakeoutTask = tasks_v1.Schema$Task;
-	interface TakeoutList extends tasks_v1.Schema$TaskList {
-		items?: TakeoutTask[];
+	interface TakeoutTask {
+		id?: string;
+		title?: string;
+		notes?: string;
+		status?: string;
+		due?: string;
+		parent?: string;
+		updated?: string;
+		deleted?: boolean;
 	}
-	interface TakeoutTasksFile {
-		kind: 'tasks#taskLists';
-		items: TakeoutList[];
+	interface TakeoutList {
+		kind?: string;
+		title?: string;
+		items?: TakeoutTask[];
 	}
 
 	interface SavedSettings {
