@@ -12,8 +12,7 @@ function isSkinId(value: string): value is SkinId {
   return VALID_PLATFORMS.has(value);
 }
 
-// TODO: make this a page load var
-const platform = $derived(browser ? page.url.pathname.substring(1) : '');
+let platform = $state('');
 
 class Posts {
   #unviewedPosts = $state<Post[]>([]);
@@ -22,7 +21,7 @@ class Posts {
   readonly platformPosts = $derived(this.#unviewedPosts);
 
   syncSettings() {
-    this.#excludedLists = new Set(getSettings().excludedLists ?? []);
+    this.#excludedLists = new Set(getSettings()?.excludedLists ?? []);
   }
 
   constructor() {
@@ -47,6 +46,7 @@ class Posts {
   }
 
   async ensureBuffer(minUnviewed = 11) {
+    platform = location.pathname.substring(1)
     this.syncSettings();
     if (isSkinId(platform)) {
       await ensurePostBuffer(platform, minUnviewed);

@@ -2,7 +2,6 @@
     import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { db, UNVIEWED_DATE } from '$lib/db';
-	import { postsManager } from '$lib/store.svelte';
 	import type { SkinId, Task, LaunchConfig } from "$lib/types"
     import { getSettings, SETTINGS_KEY } from '$lib';
   import { base } from '$app/paths';
@@ -228,7 +227,6 @@
 			excludedLists: $state.snapshot(excludedLists)
 		};
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(config));
-		postsManager.syncSettings();
 		goto(`${base}/${skin}`);
 	}
 
