@@ -5,6 +5,7 @@ import { ensurePostBuffer } from "./generator";
 import type { Post, SkinId } from "./types";
 import { getSettings } from "$lib";
 import { browser } from "$app/environment";
+import { base } from "$app/paths";
 
 const VALID_PLATFORMS = new Set<string>(["tumblr", "twitter", "reddit"]);
 
@@ -46,10 +47,12 @@ class Posts {
   }
 
   async ensureBuffer(minUnviewed = 11) {
-    platform = location.pathname.substring(1)
+    platform = location.pathname.replace(base, "").substring(1);
     this.syncSettings();
     if (isSkinId(platform)) {
       await ensurePostBuffer(platform, minUnviewed);
+    } else {
+      throw "Invalid skin " + platform;
     }
   }
 
