@@ -34,14 +34,7 @@
 		items?: TakeoutTask[];
 	}
 
-	interface SavedSettings {
-		apiKey?: string;
-		model?: string;
-		skin?: SkinId | '';
-	}
-
 	const SETTINGS_KEY = 'social-todo:settings';
-	const LAUNCH_KEY = 'social-todo:launch';
 	const DEFAULT_MODEL = 'openrouter/auto';
 	const AUTO_OPTION: ModelOption = { id: DEFAULT_MODEL, name: 'Auto (OpenRouter picks)' };
 
@@ -124,7 +117,6 @@
 	let keyMessage = $state('');
 	let model = $state(DEFAULT_MODEL);
 	let models = $state<ModelOption[]>([AUTO_OPTION]);
-	let remember = $state(false);
 	let keyCheck: AbortController | null = null;
 
 	async function verifyKey() {
@@ -194,7 +186,7 @@
 			model: model.trim(),
 			apiKey: apiKey.trim()
 		};
-		sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
+		localStorage.setItem(SETTINGS_KEY, JSON.stringify(config));
 		goto(`/${skin}`);
 	}
 
@@ -205,12 +197,11 @@
 		}).catch(() => {});
 
 		try {
-			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as SavedSettings | null;
+			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
 			if (saved) {
-				remember = true;
-				apiKey = saved.apiKey ?? '';
-				model = saved.model || DEFAULT_MODEL;
-				skin = saved.skin ?? '';
+				apiKey = saved.apiKey;
+				model = saved.model;
+				skin = saved.skin;
 				if (apiKey) verifyKey();
 			}
 		} catch {}
@@ -225,17 +216,6 @@
 				if (list.length) models = [AUTO_OPTION, ...list];
 			})
 			.catch(() => {});
-	});
-
-	$effect(() => {
-		try {
-			if (remember) {
-				const settings: SavedSettings = { apiKey, model, skin };
-				localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-			} else {
-				localStorage.removeItem(SETTINGS_KEY);
-			}
-		} catch {}
 	});
 </script>
 
@@ -380,11 +360,6 @@
 						</datalist>
 						<p class="mt-1.5 text-xs text-stone-500">{models.length > 1 ? `${models.length} models available.` : ''} Auto lets OpenRouter choose.</p>
 					</div>
-
-					<label class="flex items-center gap-2 text-sm text-stone-600 select-none">
-						<input type="checkbox" bind:checked={remember} class="size-4 rounded border-stone-300 accent-stone-900" />
-						Remember on this device
-					</label>
 				</div>
 			</section>
 

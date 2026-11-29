@@ -1,6 +1,6 @@
 import { liveQuery } from "dexie";
 import { page } from "$app/state";
-import { db, isPost, UNVIEWED_DATE } from "./db";
+import { db, UNVIEWED_DATE } from "./db";
 import { ensurePostBuffer } from "./generator";
 import type { Post, SkinId } from "./types";
 
@@ -10,6 +10,7 @@ function isSkinId(value: string): value is SkinId {
   return VALID_PLATFORMS.has(value);
 }
 
+// TODO: make this a page load var
 const platform = $derived(page.url.pathname.substring(1));
 
 class Posts {
@@ -23,15 +24,14 @@ class Posts {
     if (typeof window !== "undefined") {
       const observable = liveQuery(() =>
         db.items
-          .where("viewed")
-          .equals(UNVIEWED_DATE)
-          .filter(isPost)
+          .where("[platform+viewed]")
+          .equals([platform, UNVIEWED_DATE])
           .toArray(),
       );
 
       observable.subscribe({
         next: (posts) => {
-          this.#unviewedPosts = posts;
+          this.#unviewedPosts = posts as Post[];
         },
         error: (err) => {
           console.error("Dexie liveQuery error:", err);

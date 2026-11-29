@@ -14,7 +14,6 @@ export interface LaunchConfig {
   skin: SkinId;
   model: string;
   apiKey: string;
-  tasks: Task[];
 }
 
 export interface Post extends Task {

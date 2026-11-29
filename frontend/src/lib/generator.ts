@@ -1,5 +1,5 @@
-import { db, isPost, UNVIEWED_DATE } from './db';
-import type { Post, SkinId, Task } from './types';
+import { db, UNVIEWED_DATE } from './db';
+import type { LaunchConfig, Post, SkinId, Task } from './types';
 
 export interface PromptTemplate {
   id: number;
@@ -45,30 +45,10 @@ Respond ONLY with a JSON object matching this exact shape:
   }
 };
 
-export interface UserSettings {
-  apiKey: string;
-  model: string;
-  skin?: SkinId;
-}
-
 const SETTINGS_KEY = 'social-todo:settings';
-const LAUNCH_KEY = 'social-todo:launch';
 
-export function getSettings(): UserSettings | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Partial<UserSettings> | null;
-    const launch = JSON.parse(sessionStorage.getItem(LAUNCH_KEY) ?? 'null') as Partial<UserSettings> | null;
-
-    const apiKey = (launch?.apiKey || saved?.apiKey || '').trim();
-    const model = (launch?.model || saved?.model || 'openrouter/auto').trim();
-    const skin = launch?.skin || saved?.skin;
-
-    if (!apiKey) return null;
-    return { apiKey, model, skin };
-  } catch {
-    return null;
-  }
+export function getSettings(): LaunchConfig {
+  return JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
 }
 
 function parseLlmJson(raw: string): { overview: string; post: string } {
@@ -149,16 +129,16 @@ export async function ensurePostBuffer(platform: SkinId, targetAhead = 10): Prom
   if (!settings) return;
 
   const unviewedCount = await db.items
-    .where('viewed')
-    .equals(UNVIEWED_DATE)
-    .filter((item) => isPost(item) && item.platform === platform)
+    .where('[platform+viewed]')
+    .equals([platform, UNVIEWED_DATE])
     .count();
 
   const needed = targetAhead - unviewedCount - inFlightIds.size;
   if (needed <= 0) return;
 
   const pendingTasks = await db.items
-    .filter((item) => !isPost(item) && !inFlightIds.has(item.id))
+    // TODO: some better way of filtering this
+    .filter((item) => !('viewed' in item) && !inFlightIds.has(item.id))
     .limit(needed)
     .toArray();
 
