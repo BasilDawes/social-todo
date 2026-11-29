@@ -42,7 +42,7 @@
                 >
             </div>
             <div class="text-sm text-gray-600 mb-3">
-                📝 {post.title}
+                📝 {post.list}: {post.title}
             </div>
         </div>
         <!-- Three dots menu -->
