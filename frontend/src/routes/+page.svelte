@@ -1,6 +1,7 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { db } from '$lib/db';
 	import type { SkinId, Task, LaunchConfig } from "$lib/types"
 
 	interface Skin {
@@ -52,6 +53,7 @@
 
 	// ── Tasks ────────────────────────────────────────────────
 	let tasks = $state<Task[]>([]);
+	let existingDbCount = $state(0);
 	let fileName = $state('');
 	let fileError = $state('');
 	let dragging = $state(false);
@@ -167,7 +169,7 @@
 	// ── Readiness ────────────────────────────────────────────
 	const missing = $derived(
 		[
-			!tasks.length && 'your tasks file',
+			!tasks.length && existingDbCount === 0 && 'your tasks file',
 			keyStatus !== 'valid' && 'a verified API key',
 			!model.trim() && 'a model',
 			!skin && 'a skin'
@@ -176,20 +178,32 @@
 	const canLaunch = $derived(missing.length === 0);
 	const skinName = $derived(skins.find((s) => s.id === skin)?.name ?? '');
 
-	function launch() {
+	async function launch() {
 		if (!canLaunch || !skin) return;
-		const config: LaunchConfig = {
+		const snapshotTasks = $state.snapshot(tasks);
+		if (snapshotTasks.length > 0) {
+			const existingIds = new Set(await db.items.toCollection().primaryKeys());
+			const newTasks = snapshotTasks.filter((t) => !existingIds.has(t.id));
+			if (newTasks.length > 0) {
+				await db.items.bulkAdd(newTasks);
+			}
+		}
+
+		const config: Omit<LaunchConfig, 'tasks'> = {
 			skin,
 			model: model.trim(),
-			apiKey: apiKey.trim(),
-			tasks: $state.snapshot(tasks)
+			apiKey: apiKey.trim()
 		};
-        sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
+		sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
 		goto(`/${skin}`);
 	}
 
 	// ── Persistence & model list ─────────────────────────────
 	onMount(() => {
+		db.items.count().then((count) => {
+			existingDbCount = count;
+		}).catch(() => {});
+
 		try {
 			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as SavedSettings | null;
 			if (saved) {

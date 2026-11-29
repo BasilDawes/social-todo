@@ -1,8 +1,40 @@
 <script lang="ts">
+    import { onMount, untrack } from "svelte";
     import { postsManager } from "$lib/store.svelte";
+    import type { Post } from "$lib/types";
     import TumblrPost from "./TumblrPost.svelte";
 
-    let posts = $derived(postsManager.platformPosts);
+    // Keep posts rendered during the current scroll session so marking a post as
+    // viewed in Dexie doesn't yank its DOM node out and cause scroll jumps,
+    // while still appending newly generated posts as they arrive.
+    let feedPosts = $state<Post[]>([]);
+
+    $effect(() => {
+        const live = postsManager.platformPosts;
+        const current = untrack(() => feedPosts);
+        const existingIndexById = new Map(current.map((p, i) => [p.id, i]));
+        const next = [...current];
+        let changed = false;
+
+        for (const post of live) {
+            const idx = existingIndexById.get(post.id);
+            if (idx === undefined) {
+                next.push(post);
+                changed = true;
+            } else if (next[idx].interaction !== post.interaction) {
+                next[idx] = post;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            feedPosts = next;
+        }
+    });
+
+    onMount(() => {
+        void postsManager.ensureBuffer();
+    });
 </script>
 
 <div class="tumblr-container bg-tumblr-blue min-h-screen">
@@ -97,11 +129,11 @@
     <!-- Main Content -->
     <div class="tumblr-feed md:ml-80 ml-0 max-w-xl mx-auto min-h-screen">
         <!-- Posts -->
-        {#each posts as post (post.id)}
+        {#each feedPosts as post (post.id)}
             <TumblrPost {post} />
         {/each}
 
-        {#if posts.length === 0}
+        {#if feedPosts.length === 0}
             <div class="text-center py-12 px-4">
                 <div class="text-gray-400 mb-4">
                     <svg

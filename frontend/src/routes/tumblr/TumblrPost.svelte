@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { PostProps } from "$lib/types";
     import { makeIntersectionObserver } from "$lib/posts";
+    import { postsManager } from "$lib/store.svelte";
     import { marked } from "marked";
     import { onMount } from "svelte";
 
@@ -8,9 +9,10 @@
     let postElement: HTMLElement;
 
     function renderMarkdown(content: string): string {
-        return marked(content, {
+        return marked.parse(content, {
             breaks: true,
             gfm: true,
+            async: false,
         });
     }
 
@@ -82,7 +84,9 @@
             <div class="flex items-center space-x-3">
                 <!-- Reblog icon -->
                 <button
-                    class="text-gray-500 hover:text-green-600 transition-colors p-1"
+                    onclick={() => postsManager.interact(post.id, post.interaction === 2 ? 0 : 2)}
+                    aria-label="Reblog"
+                    class="transition-colors p-1 {post.interaction === 2 ? 'text-green-600' : 'text-gray-500 hover:text-green-600'}"
                 >
                     <svg
                         class="w-5 h-5"
@@ -100,11 +104,13 @@
                 </button>
                 <!-- Heart icon -->
                 <button
-                    class="text-gray-500 hover:text-red-500 transition-colors p-1"
+                    onclick={() => postsManager.interact(post.id, post.interaction === 1 ? 0 : 1)}
+                    aria-label="Like"
+                    class="transition-colors p-1 {post.interaction === 1 ? 'text-red-500' : 'text-gray-500 hover:text-red-500'}"
                 >
                     <svg
                         class="w-5 h-5"
-                        fill="none"
+                        fill={post.interaction === 1 ? "currentColor" : "none"}
                         stroke="currentColor"
                         viewBox="0 0 24 24"
                     >
