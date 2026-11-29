@@ -1,45 +1,106 @@
 <!--
   social TODO — landing page
-  Svelte 5 (runes) + Tailwind. Drop into a SvelteKit route (e.g. src/routes/+page.svelte)
+  Svelte 5 (runes) + TypeScript + Tailwind. Drop into a SvelteKit route (e.g. src/routes/+page.svelte)
   or render as a component. Pass `onlaunch` to handle navigation yourself; otherwise the
   config is put in sessionStorage under "social-todo:launch" and the page goes to /feed/<skin>.
 -->
-<script>
+<script module lang="ts">
+	export interface Task {
+		id: string;
+		title: string;
+		notes: string;
+		status: 'needsAction' | 'completed' | (string & {});
+		due: string | null;
+		list: string;
+		parent: string | null;
+		updated: string | null;
+	}
+
+	export type SkinId = 'reddit' | 'twitter' | 'tumblr';
+
+	export interface LaunchConfig {
+		skin: SkinId;
+		model: string;
+		apiKey: string;
+		tasks: Task[];
+	}
+</script>
+
+<script lang="ts">
 	import { onMount } from 'svelte';
 
-	/**
-	 * @typedef {{ id: string, title: string, notes: string, status: string, due: string|null, list: string, parent: string|null, updated: string|null }} Task
-	 * @typedef {{ skin: string, model: string, apiKey: string, tasks: Task[] }} LaunchConfig
-	 * @type {{ onlaunch?: (config: LaunchConfig) => void }}
-	 */
-	let { onlaunch } = $props();
+	interface Props {
+		onlaunch?: (config: LaunchConfig) => void;
+	}
+
+	interface Skin {
+		id: SkinId;
+		name: string;
+		blurb: string;
+	}
+
+	interface ModelOption {
+		id: string;
+		name: string;
+	}
+
+	type KeyStatus = 'idle' | 'checking' | 'valid' | 'invalid';
+
+	/** Shape of a Google Takeout Tasks.json (only the fields we read). */
+	interface TakeoutTask {
+		id?: string;
+		title?: string;
+		notes?: string;
+		status?: string;
+		due?: string;
+		parent?: string;
+		updated?: string;
+		deleted?: boolean;
+	}
+	interface TakeoutList {
+		kind?: string;
+		title?: string;
+		items?: TakeoutTask[];
+	}
+
+	interface SavedSettings {
+		apiKey?: string;
+		model?: string;
+		skin?: SkinId | '';
+	}
+
+	let { onlaunch }: Props = $props();
 
 	const SETTINGS_KEY = 'social-todo:settings';
 	const LAUNCH_KEY = 'social-todo:launch';
 	const DEFAULT_MODEL = 'openrouter/auto';
+	const AUTO_OPTION: ModelOption = { id: DEFAULT_MODEL, name: 'Auto (OpenRouter picks)' };
 
-	const skins = [
+	const skins: Skin[] = [
 		{ id: 'reddit', name: 'Reddit', blurb: 'Threads, votes and nested comments.' },
 		{ id: 'twitter', name: 'Twitter', blurb: 'Short posts and a fast timeline.' },
 		{ id: 'tumblr', name: 'Tumblr', blurb: 'Big visual posts, reblogs and tags.' }
 	];
 
 	// ── Tasks ────────────────────────────────────────────────
-	let tasks = $state(/** @type {Task[]} */ ([]));
+	let tasks = $state<Task[]>([]);
 	let listCount = $state(0);
 	let fileName = $state('');
 	let fileError = $state('');
 	let dragging = $state(false);
-	/** @type {HTMLInputElement | undefined} */
-	let fileInput = $state();
+	let fileInput = $state<HTMLInputElement>();
 
 	const openCount = $derived(tasks.filter((t) => t.status !== 'completed').length);
 
 	/** Google Takeout → Tasks.json: { items: [ { kind: "tasks#taskList", title, items: [task…] } ] } */
-	function parseTakeout(json) {
-		const rawLists = Array.isArray(json?.items) ? json.items : Array.isArray(json) ? json : [];
-		/** @type {Task[]} */
-		const out = [];
+	function parseTakeout(json: unknown): { lists: number; tasks: Task[] } {
+		const root = json as { items?: unknown } | unknown[] | null;
+		const rawLists: TakeoutList[] = Array.isArray(root)
+			? (root as TakeoutList[])
+			: Array.isArray(root?.items)
+				? (root.items as TakeoutList[])
+				: [];
+		const out: Task[] = [];
 		let lists = 0;
 		for (const list of rawLists) {
 			const items = Array.isArray(list?.items) ? list.items : [];
@@ -63,8 +124,7 @@
 		return { lists, tasks: out };
 	}
 
-	/** @param {File | undefined | null} file */
-	async function loadFile(file) {
+	async function loadFile(file: File | null | undefined) {
 		fileError = '';
 		if (!file) return;
 		if (/\.(zip|tgz|gz)$/i.test(file.name)) {
@@ -92,8 +152,7 @@
 		if (fileInput) fileInput.value = '';
 	}
 
-	/** @param {DragEvent} e */
-	function onDrop(e) {
+	function onDrop(e: DragEvent) {
 		e.preventDefault();
 		dragging = false;
 		loadFile(e.dataTransfer?.files?.[0]);
@@ -102,13 +161,12 @@
 	// ── OpenRouter credentials ───────────────────────────────
 	let apiKey = $state('');
 	let showKey = $state(false);
-	let keyStatus = $state(/** @type {'idle'|'checking'|'valid'|'invalid'} */ ('idle'));
+	let keyStatus = $state<KeyStatus>('idle');
 	let keyMessage = $state('');
 	let model = $state(DEFAULT_MODEL);
-	let models = $state([{ id: DEFAULT_MODEL, name: 'Auto (OpenRouter picks)' }]);
+	let models = $state<ModelOption[]>([AUTO_OPTION]);
 	let remember = $state(false);
-	/** @type {AbortController | null} */
-	let keyCheck = null;
+	let keyCheck: AbortController | null = null;
 
 	async function verifyKey() {
 		const key = apiKey.trim();
@@ -127,12 +185,14 @@
 				keyMessage = res.status === 401 ? 'OpenRouter rejected this key.' : `Check failed (${res.status}).`;
 				return;
 			}
-			const { data } = await res.json();
+			const { data } = (await res.json()) as {
+				data?: { limit?: number | null; limit_remaining?: number | null; usage?: number };
+			};
 			keyStatus = 'valid';
 			const left = data?.limit_remaining ?? (data?.limit != null ? data.limit - (data.usage ?? 0) : null);
 			keyMessage = left != null ? `Key works · $${Number(left).toFixed(2)} credit left` : 'Key works';
 		} catch (err) {
-			if (/** @type {Error} */ (err).name === 'AbortError') return;
+			if (err instanceof DOMException && err.name === 'AbortError') return;
 			keyStatus = 'invalid';
 			keyMessage = "Couldn't reach OpenRouter. Check your connection.";
 		}
@@ -145,7 +205,7 @@
 	}
 
 	// ── Skin ─────────────────────────────────────────────────
-	let skin = $state('');
+	let skin = $state<SkinId | ''>('');
 
 	// ── Readiness ────────────────────────────────────────────
 	const missing = $derived(
@@ -154,15 +214,19 @@
 			keyStatus !== 'valid' && 'a verified API key',
 			!model.trim() && 'a model',
 			!skin && 'a skin'
-		].filter(Boolean)
+		].filter((m): m is string => Boolean(m))
 	);
 	const canLaunch = $derived(missing.length === 0);
 	const skinName = $derived(skins.find((s) => s.id === skin)?.name ?? '');
 
 	function launch() {
-		if (!canLaunch) return;
-		/** @type {LaunchConfig} */
-		const config = { skin, model: model.trim(), apiKey: apiKey.trim(), tasks: $state.snapshot(tasks) };
+		if (!canLaunch || !skin) return;
+		const config: LaunchConfig = {
+			skin,
+			model: model.trim(),
+			apiKey: apiKey.trim(),
+			tasks: $state.snapshot(tasks)
+		};
 		if (onlaunch) return onlaunch(config);
 		try {
 			sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
@@ -173,7 +237,7 @@
 	// ── Persistence & model list ─────────────────────────────
 	onMount(() => {
 		try {
-			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as SavedSettings | null;
 			if (saved) {
 				remember = true;
 				apiKey = saved.apiKey ?? '';
@@ -184,20 +248,25 @@
 		} catch {}
 
 		fetch('https://openrouter.ai/api/v1/models')
-			.then((r) => (r.ok ? r.json() : null))
+			.then((r) => (r.ok ? (r.json() as Promise<{ data?: { id: string; name?: string }[] }>) : null))
 			.then((json) => {
-				const list = (json?.data ?? [])
-					.map((/** @type {any} */ m) => ({ id: m.id, name: m.name ?? m.id }))
-					.sort((/** @type {any} */ a, /** @type {any} */ b) => a.name.localeCompare(b.name));
-				if (list.length) models = [{ id: DEFAULT_MODEL, name: 'Auto (OpenRouter picks)' }, ...list.filter((/** @type {any} */ m) => m.id !== DEFAULT_MODEL)];
+				const list: ModelOption[] = (json?.data ?? [])
+					.map((m) => ({ id: m.id, name: m.name ?? m.id }))
+					.filter((m) => m.id !== DEFAULT_MODEL)
+					.sort((a, b) => a.name.localeCompare(b.name));
+				if (list.length) models = [AUTO_OPTION, ...list];
 			})
 			.catch(() => {});
 	});
 
 	$effect(() => {
 		try {
-			if (remember) localStorage.setItem(SETTINGS_KEY, JSON.stringify({ apiKey, model, skin }));
-			else localStorage.removeItem(SETTINGS_KEY);
+			if (remember) {
+				const settings: SavedSettings = { apiKey, model, skin };
+				localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+			} else {
+				localStorage.removeItem(SETTINGS_KEY);
+			}
 		} catch {}
 	});
 </script>
