@@ -3,6 +3,7 @@
     import { postsManager } from "$lib/store.svelte";
     import type { Post } from "$lib/types";
     import RedditPost from "./RedditPost.svelte";
+  import { base } from "$app/paths";
 
     let feedPosts = $state<Post[]>([]);
     let sortMode = $state<"hot" | "new" | "top">("hot");
@@ -56,7 +57,7 @@
 
         <div class="flex items-center gap-2 shrink-0">
             <a
-                href="/"
+                href={base}
                 class="rounded-full border border-stone-300 px-3.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-100 transition-colors"
             >
                 Setup
@@ -132,7 +133,7 @@
                         Your Google Tasks transformed into productivity threads, tips, and encouragement.
                     </p>
                     <a
-                        href="/"
+                        href={base}
                         class="block w-full text-center rounded-full bg-[#0079D3] hover:bg-[#0066b3] text-white text-xs font-bold py-2 transition-colors"
                     >
                         Switch Skin / Settings

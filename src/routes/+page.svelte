@@ -5,6 +5,7 @@
 	import { postsManager } from '$lib/store.svelte';
 	import type { SkinId, Task, LaunchConfig } from "$lib/types"
     import { getSettings, SETTINGS_KEY } from '$lib';
+  import { base } from '$app/paths';
 
 	interface Skin {
 		id: SkinId;
@@ -228,7 +229,7 @@
 		};
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(config));
 		postsManager.syncSettings();
-		goto(`/${skin}`);
+		goto(`${base}/${skin}`);
 	}
 
 	// ── Persistence & model list ─────────────────────────────
@@ -270,6 +271,10 @@
 			.catch(() => {});
 	});
 </script>
+
+<svelte:head>
+	<title>Home - Social/TODO</title>
+</svelte:head>
 
 <div class="min-h-dvh bg-stone-50 text-stone-900 antialiased">
 	<header class="mx-auto flex max-w-3xl items-center justify-between px-5 pt-6 sm:px-8">
