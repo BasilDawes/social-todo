@@ -104,7 +104,7 @@
         <div class="mb-2 flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center gap-1 rounded-full bg-stone-100 border border-stone-200 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">
                 <span>📌</span>
-                <span class="truncate max-w-xs">{post.title}</span>
+                <span class="max-w-xs">{post.title}</span>
             </span>
         </div>
 
