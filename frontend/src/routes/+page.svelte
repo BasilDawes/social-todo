@@ -84,44 +84,37 @@
 
 	// ── Tasks ────────────────────────────────────────────────
 	let tasks = $state<Task[]>([]);
-	let listCount = $state(0);
 	let fileName = $state('');
 	let fileError = $state('');
 	let dragging = $state(false);
 	let fileInput = $state<HTMLInputElement>();
 
 	const openCount = $derived(tasks.filter((t) => t.status !== 'completed').length);
+	const listCount = $derived(new Set(tasks.map((t) => t.list)).size);
 
 	/** Google Takeout → Tasks.json: { items: [ { kind: "tasks#taskList", title, items: [task…] } ] } */
-	function parseTakeout(json: unknown): { lists: number; tasks: Task[] } {
+	function parseTakeout(json: unknown): Task[] {
 		const root = json as { items?: unknown } | unknown[] | null;
-		const rawLists: TakeoutList[] = Array.isArray(root)
+		const lists: TakeoutList[] = Array.isArray(root)
 			? (root as TakeoutList[])
 			: Array.isArray(root?.items)
 				? (root.items as TakeoutList[])
 				: [];
-		const out: Task[] = [];
-		let lists = 0;
-		for (const list of rawLists) {
-			const items = Array.isArray(list?.items) ? list.items : [];
-			if (list?.kind !== 'tasks#taskList' && !items.length) continue;
-			lists++;
-			for (const t of items) {
-				const title = typeof t?.title === 'string' ? t.title.trim() : '';
-				if (!title || t.deleted) continue;
-				out.push({
+
+		return lists.flatMap((list) =>
+			(Array.isArray(list?.items) ? list.items : [])
+				.filter((t) => typeof t?.title === 'string' && t.title.trim() && !t.deleted)
+				.map((t) => ({
 					id: t.id ?? crypto.randomUUID(),
-					title,
+					title: t.title!.trim(),
 					notes: t.notes ?? '',
 					status: t.status ?? 'needsAction',
 					due: t.due ?? null,
 					list: list.title ?? 'Tasks',
 					parent: t.parent ?? null,
 					updated: t.updated ?? null
-				});
-			}
-		}
-		return { lists, tasks: out };
+				}))
+		);
 	}
 
 	async function loadFile(file: File | null | undefined) {
@@ -132,13 +125,12 @@
 			return;
 		}
 		try {
-			const result = parseTakeout(JSON.parse(await file.text()));
-			if (!result.tasks.length) {
+			const parsed = parseTakeout(JSON.parse(await file.text()));
+			if (!parsed.length) {
 				fileError = "Couldn't find any tasks in that file. Is it the Tasks.json from Google Takeout?";
 				return;
 			}
-			tasks = result.tasks;
-			listCount = result.lists;
+			tasks = parsed;
 			fileName = file.name;
 		} catch {
 			fileError = "That file isn't valid JSON.";
@@ -147,7 +139,6 @@
 
 	function clearFile() {
 		tasks = [];
-		listCount = 0;
 		fileName = '';
 		if (fileInput) fileInput.value = '';
 	}
