@@ -4,6 +4,7 @@
 	import { db, UNVIEWED_DATE } from '$lib/db';
 	import { postsManager } from '$lib/store.svelte';
 	import type { SkinId, Task, LaunchConfig } from "$lib/types"
+    import { getSettings, SETTINGS_KEY } from '$lib';
 
 	interface Skin {
 		id: SkinId;
@@ -35,7 +36,6 @@
 		items?: TakeoutTask[];
 	}
 
-	const SETTINGS_KEY = 'social-todo:settings';
 	const DEFAULT_MODEL = 'openrouter/auto';
 	const AUTO_OPTION: ModelOption = { id: DEFAULT_MODEL, name: 'Auto (OpenRouter picks)' };
 
@@ -248,7 +248,7 @@
 			.catch(() => {});
 
 		try {
-			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
+			const saved = getSettings();
 			if (saved) {
 				apiKey = saved.apiKey;
 				model = saved.model;

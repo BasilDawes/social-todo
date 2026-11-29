@@ -1,8 +1,10 @@
 import { liveQuery } from "dexie";
 import { page } from "$app/state";
 import { db, UNVIEWED_DATE } from "./db";
-import { ensurePostBuffer, getSettings } from "./generator";
+import { ensurePostBuffer } from "./generator";
 import type { Post, SkinId } from "./types";
+import { getSettings } from "$lib";
+import { browser } from "$app/environment";
 
 const VALID_PLATFORMS = new Set<string>(["tumblr", "twitter", "reddit"]);
 
@@ -11,7 +13,7 @@ function isSkinId(value: string): value is SkinId {
 }
 
 // TODO: make this a page load var
-const platform = $derived(page.url.pathname.substring(1));
+const platform = $derived(browser ? page.url.pathname.substring(1) : '');
 
 class Posts {
   #unviewedPosts = $state<Post[]>([]);
@@ -20,11 +22,11 @@ class Posts {
   readonly platformPosts = $derived(this.#unviewedPosts);
 
   syncSettings() {
-    this.#excludedLists = new Set(getSettings()?.excludedLists ?? []);
+    this.#excludedLists = new Set(getSettings().excludedLists ?? []);
   }
 
   constructor() {
-    if (typeof window !== "undefined") {
+    if (browser) {
       const observable = liveQuery(() =>
         db.items
           .where("[platform+viewed]")

@@ -1,5 +1,6 @@
+import { getSettings } from '$lib';
 import { db, UNVIEWED_DATE } from './db';
-import type { LaunchConfig, Post, SkinId, Task } from './types';
+import type { Post, SkinId, Task } from './types';
 
 export interface PromptTemplate {
   id: number;
@@ -41,13 +42,6 @@ Respond ONLY with a JSON object matching this exact shape:
 }`
   }
 };
-
-// TODO: convert this to data load var
-const SETTINGS_KEY = 'social-todo:settings';
-// Important! This should always be non-null return! Make sure it is called after SSR
-export function getSettings(): LaunchConfig {
-  return JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
-}
 
 function parseLlmJson(raw: string): { post: string } {
   const cleaned = raw
