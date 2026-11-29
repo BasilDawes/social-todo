@@ -15,7 +15,6 @@ Write in classic Tumblr style: conversational, expressive, using markdown (bold,
 
 Respond ONLY with a JSON object matching this exact shape:
 {
-  "overview": "A concise 1-sentence summary of the underlying task",
   "post": "The full Tumblr post in Markdown"
 }`
   },
@@ -27,7 +26,6 @@ Keep it concise (under 280 characters when possible, or a tight 2-3 line hook), 
 
 Respond ONLY with a JSON object matching this exact shape:
 {
-  "overview": "A concise 1-sentence summary of the underlying task",
   "post": "The Twitter/X post in Markdown"
 }`
   },
@@ -39,7 +37,6 @@ Format the post with a bold title or H2 heading followed by a relatable breakdow
 
 Respond ONLY with a JSON object matching this exact shape:
 {
-  "overview": "A concise 1-sentence summary of the underlying task",
   "post": "The Reddit post in Markdown"
 }`
   }
@@ -51,17 +48,16 @@ export function getSettings(): LaunchConfig {
   return JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
 }
 
-function parseLlmJson(raw: string): { overview: string; post: string } {
+function parseLlmJson(raw: string): { post: string } {
   const cleaned = raw
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '');
-  const parsed = JSON.parse(cleaned) as { overview?: unknown; post?: unknown };
+  const parsed = JSON.parse(cleaned) as { post?: unknown };
   if (typeof parsed.post !== 'string' || !parsed.post.trim()) {
     throw new Error('LLM response missing post content');
   }
   return {
-    overview: typeof parsed.overview === 'string' && parsed.overview.trim() ? parsed.overview.trim() : '',
     post: parsed.post.trim()
   };
 }
@@ -109,14 +105,13 @@ export async function generatePostForTask(
     throw new Error('Empty response from OpenRouter');
   }
 
-  const { overview, post } = parseLlmJson(content);
+  const { post } = parseLlmJson(content);
 
   return {
     ...task,
     platform,
     model,
     promptId: template.id,
-    overview: overview || task.title,
     post,
     viewed: UNVIEWED_DATE
   };

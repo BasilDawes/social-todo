@@ -17,10 +17,10 @@ export interface LaunchConfig {
 }
 
 export interface Post extends Task {
-  platform: "tumblr" | "twitter" | "reddit";
+  platform: SkinId;
   model: string;
+  // Prompt version used to generate
   promptId: number;
-  overview: string;
   // Contents of post
   post: string;
   // Date(0) when unviewed

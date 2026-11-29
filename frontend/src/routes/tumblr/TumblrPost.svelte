@@ -20,15 +20,6 @@
         return model.replace("gpt-", "GPT-").replace("-", " ");
     }
 
-    function truncateOverview(
-        overview: string,
-        maxLength: number = 80,
-    ): string {
-        return overview.length > maxLength
-            ? overview.substring(0, maxLength) + "..."
-            : overview;
-    }
-
     onMount(() => makeIntersectionObserver(postElement, post));
 </script>
 
@@ -51,7 +42,7 @@
                 >
             </div>
             <div class="text-sm text-gray-600 mb-3">
-                📝 {truncateOverview(post.overview)}
+                📝 {post.title}
             </div>
         </div>
         <!-- Three dots menu -->
