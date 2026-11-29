@@ -1,9 +1,3 @@
-<!--
-  social TODO — landing page
-  Svelte 5 (runes) + TypeScript + Tailwind. Drop into a SvelteKit route (e.g. src/routes/+page.svelte)
-  or render as a component. Pass `onlaunch` to handle navigation yourself; otherwise the
-  config is put in sessionStorage under "social-todo:launch" and the page goes to /feed/<skin>.
--->
 <script module lang="ts">
 	export interface Task {
 		id: string;
@@ -27,11 +21,8 @@
 </script>
 
 <script lang="ts">
+    import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-
-	interface Props {
-		onlaunch?: (config: LaunchConfig) => void;
-	}
 
 	interface Skin {
 		id: SkinId;
@@ -68,8 +59,6 @@
 		model?: string;
 		skin?: SkinId | '';
 	}
-
-	let { onlaunch }: Props = $props();
 
 	const SETTINGS_KEY = 'social-todo:settings';
 	const LAUNCH_KEY = 'social-todo:launch';
@@ -218,11 +207,8 @@
 			apiKey: apiKey.trim(),
 			tasks: $state.snapshot(tasks)
 		};
-		if (onlaunch) return onlaunch(config);
-		try {
-			sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
-		} catch {}
-		location.assign(`/feed/${skin}`);
+        sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(config));
+		goto(`/${skin}`);
 	}
 
 	// ── Persistence & model list ─────────────────────────────
