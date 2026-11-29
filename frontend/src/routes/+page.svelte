@@ -1,27 +1,7 @@
-<script module lang="ts">
-	export interface Task {
-		id: string;
-		title: string;
-		notes: string;
-		due: string | null;
-		list: string;
-		parent: string | null;
-		updated: string | null;
-	}
-
-	export type SkinId = 'reddit' | 'twitter' | 'tumblr';
-
-	export interface LaunchConfig {
-		skin: SkinId;
-		model: string;
-		apiKey: string;
-		tasks: Task[];
-	}
-</script>
-
 <script lang="ts">
     import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import type { SkinId, Task, LaunchConfig } from "$lib/types"
 
 	interface Skin {
 		id: SkinId;

@@ -1,11 +1,33 @@
-export interface Post {
+export interface Task {
   id: string;
-  platform: "tumblr" | "twitter" | "4chan";
+  title: string;
+  notes: string;
+  due: string | null;
+  list: string;
+  parent: string | null;
+  updated: string | null;
+}
+
+export type SkinId = 'reddit' | 'twitter' | 'tumblr';
+
+export interface LaunchConfig {
+  skin: SkinId;
   model: string;
-  prompt: string;
+  apiKey: string;
+  tasks: Task[];
+}
+
+export interface Post extends Task {
+  platform: "tumblr" | "twitter" | "reddit";
+  model: string;
+  promptId: number;
   overview: string;
+  // Contents of post
   post: string;
-  viewed?: string;
+  // Date(0) when unviewed
+  viewed: Date;
+  // Positive for good interaction (like, repost), negative for bad interaction (dislike), empty for no interaction. The magnitude depends on the platform
+  interaction?: number;
 }
 
 // Map id to Post

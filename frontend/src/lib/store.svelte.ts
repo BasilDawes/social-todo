@@ -32,7 +32,7 @@ class Posts {
   }
 
   markRead(id: string) {
-    this.allPosts[id].viewed = new Date().toISOString();
+    this.allPosts[id].viewed = new Date();
     this.savePosts();
   }
 }
