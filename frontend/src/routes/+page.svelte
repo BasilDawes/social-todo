@@ -1,7 +1,8 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { db } from '$lib/db';
+	import { db, UNVIEWED_DATE } from '$lib/db';
+	import { postsManager } from '$lib/store.svelte';
 	import type { SkinId, Task, LaunchConfig } from "$lib/types"
 
 	interface Skin {
@@ -44,15 +45,52 @@
 		{ id: 'tumblr', name: 'Tumblr', blurb: 'Big visual posts, reblogs and tags.' }
 	];
 
+	interface ListSummary {
+		name: string;
+		count: number;
+	}
+
 	// ── Tasks ────────────────────────────────────────────────
 	let tasks = $state<Task[]>([]);
 	let existingDbCount = $state(0);
+	let dbLists = $state<ListSummary[]>([]);
+	let excludedLists = $state<string[]>([]);
 	let fileName = $state('');
 	let fileError = $state('');
 	let dragging = $state(false);
 	let fileInput = $state<HTMLInputElement>();
 
+	function summarizeLists(items: Array<{ list: string }>): ListSummary[] {
+		const counts = new Map<string, number>();
+		for (const item of items) {
+			counts.set(item.list, (counts.get(item.list) ?? 0) + 1);
+		}
+		return Array.from(counts, ([name, count]) => ({ name, count }));
+	}
+
 	const listCount = $derived(new Set(tasks.map((t) => t.list)).size);
+	const availableLists = $derived(tasks.length > 0 ? summarizeLists(tasks) : dbLists);
+	const excludedSet = $derived(new Set(excludedLists));
+	const selectedListCount = $derived(availableLists.filter((l) => !excludedSet.has(l.name)).length);
+	const selectedTaskCount = $derived(
+		availableLists.filter((l) => !excludedSet.has(l.name)).reduce((sum, l) => sum + l.count, 0)
+	);
+
+	function toggleList(name: string) {
+		if (excludedSet.has(name)) {
+			excludedLists = excludedLists.filter((l) => l !== name);
+		} else {
+			excludedLists = [...excludedLists, name];
+		}
+	}
+
+	function includeAllLists() {
+		excludedLists = [];
+	}
+
+	function excludeAllLists() {
+		excludedLists = availableLists.map((l) => l.name);
+	}
 
 	/** Google Takeout → Tasks.json: { items: [ { kind: "tasks#taskList", title, items: [task…] } ] } */
 	function parseTakeout(json: unknown): Task[] {
@@ -162,6 +200,7 @@
 	const missing = $derived(
 		[
 			!tasks.length && existingDbCount === 0 && 'your tasks file',
+			availableLists.length > 0 && selectedListCount === 0 && 'at least one task list',
 			keyStatus !== 'valid' && 'a verified API key',
 			!model.trim() && 'a model',
 			!skin && 'a skin'
@@ -181,20 +220,32 @@
 			}
 		}
 
-		const config: Omit<LaunchConfig, 'tasks'> = {
+		const config: LaunchConfig = {
 			skin,
 			model: model.trim(),
-			apiKey: apiKey.trim()
+			apiKey: apiKey.trim(),
+			excludedLists: $state.snapshot(excludedLists)
 		};
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(config));
+		postsManager.syncSettings();
 		goto(`/${skin}`);
 	}
 
 	// ── Persistence & model list ─────────────────────────────
 	onMount(() => {
-		db.items.count().then((count) => {
-			existingDbCount = count;
-		}).catch(() => {});
+		db.items
+			.toArray()
+			.then((items) => {
+				existingDbCount = items.length;
+				const counts = new Map<string, number>();
+				for (const item of items) {
+					const isUnviewed =
+						!('viewed' in item) || item.viewed.getTime() === UNVIEWED_DATE.getTime();
+					counts.set(item.list, (counts.get(item.list) ?? 0) + (isUnviewed ? 1 : 0));
+				}
+				dbLists = Array.from(counts, ([name, count]) => ({ name, count }));
+			})
+			.catch(() => {});
 
 		try {
 			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
@@ -202,6 +253,7 @@
 				apiKey = saved.apiKey;
 				model = saved.model;
 				skin = saved.skin;
+				excludedLists = Array.isArray(saved.excludedLists) ? saved.excludedLists : [];
 				if (apiKey) verifyKey();
 			}
 		} catch {}
@@ -284,6 +336,63 @@
 					{/if}
 					{#if fileError}
 						<p class="mt-2 text-sm text-red-600">{fileError}</p>
+					{/if}
+
+					{#if availableLists.length > 0}
+						<div class="mt-4 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<div class="flex items-baseline gap-2">
+									<span class="text-xs font-medium text-stone-700">Lists in your feed</span>
+									<span class="text-xs text-stone-500 tabular-nums">
+										{selectedListCount} of {availableLists.length} included
+									</span>
+								</div>
+								<div class="flex items-center gap-1.5 text-xs">
+									<button
+										type="button"
+										onclick={includeAllLists}
+										disabled={selectedListCount === availableLists.length}
+										class="rounded-md px-2 py-1 text-stone-600 transition hover:bg-white hover:text-stone-900 disabled:cursor-default disabled:opacity-40"
+									>
+										All
+									</button>
+									<span class="text-stone-300" aria-hidden="true">/</span>
+									<button
+										type="button"
+										onclick={excludeAllLists}
+										disabled={selectedListCount === 0}
+										class="rounded-md px-2 py-1 text-stone-600 transition hover:bg-white hover:text-stone-900 disabled:cursor-default disabled:opacity-40"
+									>
+										None
+									</button>
+								</div>
+							</div>
+
+							<div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Task lists to include in feed">
+								{#each availableLists as list (list.name)}
+									{@const included = !excludedSet.has(list.name)}
+									<button
+										type="button"
+										aria-pressed={included}
+										onclick={() => toggleList(list.name)}
+										class="inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition {included
+											? 'border-stone-900 bg-white font-medium text-stone-900 shadow-2xs'
+											: 'border-stone-200 bg-transparent text-stone-400 hover:border-stone-300 hover:text-stone-600'}"
+									>
+										<span
+											class="grid size-3.5 place-items-center rounded border text-[10px] leading-none {included
+												? 'border-stone-900 bg-stone-900 text-white'
+												: 'border-stone-300 bg-white'}"
+											aria-hidden="true"
+										>
+											{#if included}✓{/if}
+										</span>
+										<span class={included ? '' : 'line-through'}>{list.name}</span>
+										<span class="tabular-nums {included ? 'text-stone-400' : 'text-stone-300'}">{list.count}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
 					{/if}
 				</div>
 			</section>
@@ -451,7 +560,7 @@
 				</button>
 				<p class="text-center text-xs text-stone-500 sm:text-left" aria-live="polite">
 					{#if canLaunch}
-						{tasks.length} tasks ready to scroll.
+						{selectedTaskCount} {selectedTaskCount === 1 ? 'task' : 'tasks'} ready to scroll.
 					{:else}
 						Still need {missing.join(', ')}.
 					{/if}

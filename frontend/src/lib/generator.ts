@@ -42,8 +42,9 @@ Respond ONLY with a JSON object matching this exact shape:
   }
 };
 
+// TODO: convert this to data load var
 const SETTINGS_KEY = 'social-todo:settings';
-
+// Important! This should always be non-null return! Make sure it is called after SSR
 export function getSettings(): LaunchConfig {
   return JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as LaunchConfig;
 }
@@ -123,9 +124,12 @@ export async function ensurePostBuffer(platform: SkinId, targetAhead = 10): Prom
   const settings = getSettings();
   if (!settings) return;
 
+  const excluded = new Set(settings.excludedLists ?? []);
+
   const unviewedCount = await db.items
     .where('[platform+viewed]')
     .equals([platform, UNVIEWED_DATE])
+    .filter((item) => !excluded.has(item.list))
     .count();
 
   const needed = targetAhead - unviewedCount - inFlightIds.size;
@@ -133,7 +137,7 @@ export async function ensurePostBuffer(platform: SkinId, targetAhead = 10): Prom
 
   const pendingTasks = await db.items
     // TODO: some better way of filtering this
-    .filter((item) => !('viewed' in item) && !inFlightIds.has(item.id))
+    .filter((item) => !('viewed' in item) && !inFlightIds.has(item.id) && !excluded.has(item.list))
     .limit(needed)
     .toArray();
 

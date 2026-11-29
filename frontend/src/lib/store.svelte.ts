@@ -1,7 +1,7 @@
 import { liveQuery } from "dexie";
 import { page } from "$app/state";
 import { db, UNVIEWED_DATE } from "./db";
-import { ensurePostBuffer } from "./generator";
+import { ensurePostBuffer, getSettings } from "./generator";
 import type { Post, SkinId } from "./types";
 
 const VALID_PLATFORMS = new Set<string>(["tumblr", "twitter", "reddit"]);
@@ -15,10 +15,13 @@ const platform = $derived(page.url.pathname.substring(1));
 
 class Posts {
   #unviewedPosts = $state<Post[]>([]);
+  #excludedLists = $state(new Set([] as string[]));
 
-  readonly platformPosts = $derived(
-    this.#unviewedPosts.filter((post) => post.platform === platform),
-  );
+  readonly platformPosts = $derived(this.#unviewedPosts);
+
+  syncSettings() {
+    this.#excludedLists = new Set(getSettings()?.excludedLists ?? []);
+  }
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -26,6 +29,7 @@ class Posts {
         db.items
           .where("[platform+viewed]")
           .equals([platform, UNVIEWED_DATE])
+          .filter(post => !this.#excludedLists.has(post.list))
           .toArray(),
       );
 
@@ -41,6 +45,7 @@ class Posts {
   }
 
   async ensureBuffer(minUnviewed = 11) {
+    this.syncSettings();
     if (isSkinId(platform)) {
       await ensurePostBuffer(platform, minUnviewed);
     }

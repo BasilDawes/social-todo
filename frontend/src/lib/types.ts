@@ -14,6 +14,7 @@ export interface LaunchConfig {
   skin: SkinId;
   model: string;
   apiKey: string;
+  excludedLists?: string[];
 }
 
 export interface Post extends Task {
